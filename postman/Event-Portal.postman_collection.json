@@ -1,0 +1,87 @@
+{
+  "info": {
+    "name": "Event Management Portal",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run 'Login' first - it stores the JWT in the {{token}} collection variable."
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" },
+    { "key": "timezone", "value": "Asia/Kolkata" },
+    { "key": "eventId", "value": "1" },
+    { "key": "categoryId", "value": "1" }
+  ],
+  "event": [
+    { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.request.headers.upsert({ key: 'X-Timezone', value: pm.collectionVariables.get('timezone') });"] } }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (admin)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const r = pm.response.json();", "if (r.data && r.data.token) pm.collectionVariables.set('token', r.data.token);", "pm.test('logged in', () => pm.response.to.have.status(200));"] } }],
+          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Admin@123\"\n}" } }
+        },
+        {
+          "name": "Login (alice - normal user)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const r = pm.response.json();", "if (r.data && r.data.token) pm.collectionVariables.set('token', r.data.token);"] } }],
+          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"Alice@123\"\n}" } }
+        },
+        { "name": "Me", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } },
+        { "name": "Logout", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" } }
+      ]
+    },
+    {
+      "name": "Events",
+      "item": [
+        {
+          "name": "Create event (multipart)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/events",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Launch party", "type": "text" },
+                { "key": "description", "value": "Product launch celebration for everyone", "type": "text" },
+                { "key": "categoryId", "value": "{{categoryId}}", "type": "text" },
+                { "key": "publishAt", "value": "2026-12-31T18:30", "type": "text", "description": "Local time in the timezone below" },
+                { "key": "timezone", "value": "Asia/Kolkata", "type": "text" },
+                { "key": "photos", "type": "file", "src": [] },
+                { "key": "photos", "type": "file", "src": [] }
+              ]
+            }
+          }
+        },
+        { "name": "List published events (user's time zone)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/events?page=1&limit=10", "host": ["{{baseUrl}}"], "path": ["events"], "query": [{ "key": "page", "value": "1" }, { "key": "limit", "value": "10" }] } } },
+        { "name": "Delete event (soft)", "request": { "method": "DELETE", "url": "{{baseUrl}}/events/{{eventId}}" } }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        { "name": "All events", "request": { "method": "GET", "url": "{{baseUrl}}/admin/events?status=all" } },
+        { "name": "Published events", "request": { "method": "GET", "url": "{{baseUrl}}/admin/events?status=published" } },
+        { "name": "Not published (waiting)", "request": { "method": "GET", "url": "{{baseUrl}}/admin/events?status=not_published" } },
+        { "name": "Deleted (trash)", "request": { "method": "GET", "url": "{{baseUrl}}/admin/events?status=deleted" } },
+        { "name": "Delete event - temporary", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/events/{{eventId}}?type=temporary" } },
+        { "name": "Delete event - permanent", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/events/{{eventId}}?type=permanent" } },
+        { "name": "Restore event", "request": { "method": "POST", "url": "{{baseUrl}}/admin/events/{{eventId}}/restore" } }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        { "name": "Tree", "request": { "method": "GET", "url": "{{baseUrl}}/categories" } },
+        { "name": "Flat list with paths", "request": { "method": "GET", "url": "{{baseUrl}}/categories?flat=true" } },
+        {
+          "name": "Add category (nested via parentId)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/categories", "body": { "mode": "raw", "raw": "{\n  \"name\": \"Workshops\",\n  \"parentId\": {{categoryId}}\n}" } }
+        },
+        { "name": "Delete category", "request": { "method": "DELETE", "url": "{{baseUrl}}/categories/{{categoryId}}" } }
+      ]
+    }
+  ]
+}
